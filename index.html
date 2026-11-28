@@ -35,6 +35,10 @@ h1{font-size:clamp(22px,4vw,29px);font-weight:650;margin:4px 0 0}
 .day-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:22px 0 14px}
 .day-heading h2{font-size:19px;margin:0;font-weight:650}
 .day-heading p{font-size:12px;color:var(--muted);margin:0}
+.json-tools{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:0 0 13px}
+.json-tools button{padding:5px 0;border:0;border-bottom:1px solid var(--muted);background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.json-tools button:hover{color:var(--text);border-bottom-color:var(--text)}
+#jsonStatus{font-size:11px;color:var(--accent)}
 .timeline-shell{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .timeline-scroll{height:min(72vh,760px);min-height:440px;overflow-y:auto;overscroll-behavior:contain}
 .timeline{position:relative;display:grid;grid-template-columns:var(--axis) minmax(0,1fr);height:calc(17 * var(--hour));}
@@ -102,6 +106,12 @@ h1{font-size:clamp(22px,4vw,29px);font-weight:650;margin:4px 0 0}
 <nav class="day-nav" id="dayNav" aria-label="日付を選択"></nav>
 <section aria-live="polite">
   <div class="day-heading"><h2 id="dayTitle"></h2><p id="dayTotal"></p></div>
+  <div class="json-tools">
+    <button type="button" id="exportDay">この日のJSONを書き出す</button>
+    <button type="button" id="importDay">この日にJSONを読み込む</button>
+    <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+    <span id="jsonStatus" role="status" aria-live="polite"></span>
+  </div>
   <div class="timeline-shell">
     <div class="timeline-scroll" id="timelineScroll">
       <div class="timeline" id="timeline">
@@ -212,6 +222,42 @@ function renderProgress(){
 }
 function render(){renderNav();renderTimeline();renderProgress();updateClock();}
 $("reset").addEventListener("click",()=>{if(confirm("すべてのチェックをリセットしますか？")){checks={};localStorage.removeItem(storeKey);render()}});
+
+// 日ごとのJSON入出力。形式: { date, tasks: [{ start, end, title, note? }] }
+$("exportDay").addEventListener("click",()=>{
+ const day=days[active];
+ const payload={date:day.key,tasks:day.tasks.map(t=>({start:t[0],end:t[1],title:t[2],...(t[3]?{note:t[3]}:{})}))};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download=`study-schedule-${day.key}.json`;
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ $("jsonStatus").textContent=`${day.date}の予定を書き出しました`;
+});
+$("importDay").addEventListener("click",()=>{$("jsonFile").click()});
+$("jsonFile").addEventListener("change",async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!data||!Array.isArray(data.tasks))throw new Error("tasks配列がありません");
+  const parsed=data.tasks.map((t,i)=>{
+   if(!t||typeof t!=="object"||typeof t.start!=="string"||typeof t.end!=="string"||typeof t.title!=="string")throw new Error(`${i+1}件目の形式が正しくありません`);
+   const validTime=s=>/^(?:[0-9]|1[0-9]|2[0-5]):[0-5][0-9]$/.test(s)&&toMinutes(s)>=START_HOUR*60&&toMinutes(s)<=END_HOUR*60;
+   if(!validTime(t.start)||!validTime(t.end)||toMinutes(t.end)<=toMinutes(t.start))throw new Error(`${i+1}件目の時刻が正しくありません`);
+   if(!t.title.trim())throw new Error(`${i+1}件目の科目名が空です`);
+   return [t.start,t.end,t.title.trim(),typeof t.note==="string"?t.note:""];
+  });
+  if(parsed.length===0)throw new Error("予定が1件もありません");
+  const day=days[active],dateMismatch=data.date&&data.date!==day.key;
+  const msg=`${day.date}の予定${parsed.length}件を読み込みます。現在の${day.tasks.length}件の予定は置き換わります。${dateMismatch?`\n\nJSONの日付は${data.date}ですが、選択中の日付に読み込みます。`:""}\n\n続けますか？`;
+  if(!confirm(msg))return;
+  day.tasks=parsed;day.total=`${parsed.reduce((sum,t)=>sum+(toMinutes(t[1])-toMinutes(t[0]))/60,0)}時間`;
+  Object.keys(checks).forEach(k=>{if(k.startsWith(`${active}-`))delete checks[k]});
+  localStorage.setItem(storeKey,JSON.stringify(checks));
+  $("jsonStatus").textContent=`${day.date}に${parsed.length}件読み込みました`;
+  render();
+ }catch(err){$("jsonStatus").textContent=`読み込みエラー：${err.message}`}
+ finally{e.target.value=""}
+});
 render();setInterval(updateClock,1000);
 </script>
 </body>
