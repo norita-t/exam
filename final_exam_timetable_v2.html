@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f7f5">
+<title>期末試験｜学習スケジュール</title>
+<style>
+:root {
+  --bg:#f7f7f5; --paper:#fff; --text:#20211f; --muted:#777a74;
+  --line:#dedfd9; --accent:#486b58; --accent-light:#e8eee9;
+  --event:#e8eee9; --event-border:#8da394; --red:#d94b43;
+  --hour:64px; --axis:62px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;line-height:1.5}
+main{width:min(1000px,100%);margin:0 auto;padding:28px 24px 64px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:11px;letter-spacing:.09em;color:var(--muted)}
+h1{font-size:clamp(22px,4vw,29px);font-weight:650;margin:4px 0 0}
+.clock{text-align:right;white-space:nowrap}
+.clock time{font-size:22px;font-variant-numeric:tabular-nums;font-weight:600}
+.clock div{font-size:11px;color:var(--muted)}
+.overview{display:flex;align-items:center;gap:24px;padding:18px 0}
+.metric strong{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.metric span,.progress-label{font-size:11px;color:var(--muted)}
+.progress-wrap{flex:1;min-width:120px}
+.progress-label{display:flex;justify-content:space-between;margin-bottom:7px}
+.progress-track{height:4px;background:#e5e6e1}
+.progress-fill{height:100%;width:0;background:var(--accent);transition:width .2s}
+.day-nav{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.day-nav button{flex:1;min-width:72px;padding:12px 8px 11px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font:inherit;cursor:pointer}
+.day-nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent);font-weight:650}
+.day-nav small{display:block;font-size:11px;margin-top:2px}
+.day-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:22px 0 14px}
+.day-heading h2{font-size:19px;margin:0;font-weight:650}
+.day-heading p{font-size:12px;color:var(--muted);margin:0}
+.timeline-shell{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.timeline-scroll{height:min(72vh,760px);min-height:440px;overflow-y:auto;overscroll-behavior:contain}
+.timeline{position:relative;display:grid;grid-template-columns:var(--axis) minmax(0,1fr);height:calc(17 * var(--hour));}
+.time-axis{position:relative;border-right:1px solid var(--line);background:var(--paper)}
+.axis-label{position:absolute;right:9px;transform:translateY(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.axis-label:first-child{transform:none}
+.day-lane{position:relative;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour) - 1px),var(--line) calc(var(--hour) - 1px),var(--line) var(--hour));}
+.day-lane:before{content:"";position:absolute;left:0;right:0;top:calc(var(--hour) / 2);border-top:1px solid #f0f0ed}
+.event{position:absolute;left:9px;right:12px;min-height:27px;padding:5px 9px 4px;background:var(--event);border-left:3px solid var(--event-border);color:var(--text);overflow:hidden;display:flex;align-items:flex-start;gap:8px}
+.event-main{min-width:0;flex:1}
+.event-title{font-size:13px;font-weight:620;line-height:1.35}
+.event-time{font-size:10px;color:#5f6d63;line-height:1.35;font-variant-numeric:tabular-nums}
+.event input{width:16px;height:16px;margin:1px 0 0;accent-color:var(--accent);flex:none;cursor:pointer}
+.event.done{opacity:.55}
+.event.done .event-title{text-decoration:line-through}
+.event.short{padding-top:3px;padding-bottom:2px}
+.event.short .event-title{font-size:11px;white-space:nowrap}
+.event.short .event-time{font-size:9px;white-space:nowrap}
+.now-line{position:absolute;left:0;right:0;height:2px;background:var(--red);z-index:5;pointer-events:none}
+.now-line:before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.now-label{position:absolute;right:4px;top:-17px;background:var(--red);color:white;font-size:10px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.no-events{padding:18px 0;color:var(--muted);font-size:12px}
+.exam-section{margin-top:32px}
+.section-title{font-size:14px;font-weight:650;margin:0 0 12px}
+.exam-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.exam-day{padding:11px 9px 12px 0}
+.exam-day+.exam-day{padding-left:11px;border-left:1px solid var(--line)}
+.exam-day strong{display:block;font-size:12px;margin-bottom:6px}
+.exam-day span{display:block;font-size:11px;color:var(--muted);line-height:1.7}
+.note{font-size:11px;color:var(--muted);margin-top:15px}
+.reset{margin-top:18px;padding:6px 0;border:0;border-bottom:1px solid var(--muted);background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+@media(max-width:620px){
+ main{padding:21px 14px 48px}
+ header{align-items:flex-start}
+ .clock time{font-size:19px}
+ .overview{gap:16px}
+ :root{--axis:52px;--hour:62px}
+ .timeline-scroll{height:68vh;min-height:420px}
+ .event{left:6px;right:6px;padding-left:6px;padding-right:5px;gap:5px}
+ .event-title{font-size:12px}
+ .event input{width:15px;height:15px}
+ .exam-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .exam-day{padding:10px 8px 10px 0}
+ .exam-day+.exam-day{padding-left:8px}
+ .exam-day:nth-child(odd){border-left:0;padding-left:0}
+ .exam-day:nth-child(n+3){border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><div class="eyebrow">FINAL EXAM · STUDY PLAN</div><h1>学習スケジュール</h1></div>
+  <div class="clock"><time id="liveClock">--:--:--</time><div id="liveDate">現在時刻</div></div>
+</header>
+
+<section class="overview" aria-label="学習進捗">
+  <div class="metric"><strong><span id="doneHours">0</span> / 54 h</strong><span>完了した勉強時間</span></div>
+  <div class="progress-wrap">
+    <div class="progress-label"><span>全体の進捗</span><span id="percent">0%</span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+</section>
+
+<nav class="day-nav" id="dayNav" aria-label="日付を選択"></nav>
+<section aria-live="polite">
+  <div class="day-heading"><h2 id="dayTitle"></h2><p id="dayTotal"></p></div>
+  <div class="timeline-shell">
+    <div class="timeline-scroll" id="timelineScroll">
+      <div class="timeline" id="timeline">
+        <div class="time-axis" id="timeAxis"></div>
+        <div class="day-lane" id="dayLane"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="exam-section">
+  <h3 class="section-title">試験日程</h3>
+  <div class="exam-list">
+    <div class="exam-day"><strong>12/1（火）</strong><span>公共<br>数学2b<br>英語宮田</span></div>
+    <div class="exam-day"><strong>12/2（水）</strong><span>保健<br>論理国語b</span></div>
+    <div class="exam-day"><strong>12/3（木）</strong><span>物理<br>家庭<br>数学2a</span></div>
+    <div class="exam-day"><strong>12/4（金）</strong><span>化学<br>世界史<br>英語川口</span></div>
+    <div class="exam-day"><strong>12/5（土）</strong><span>数学B<br>論理国語a</span></div>
+  </div>
+</section>
+<button class="reset" id="reset">チェック状態をすべてリセット</button>
+<p class="note">予定は時間軸上に表示されます。チェック状態はこのブラウザに保存されます。現在時刻の線は今日の日付を選択した場合に表示されます。</p>
+</main>
+
+<script>
+const START_HOUR=8, END_HOUR=25, PX_PER_HOUR=64;
+const days=[
+ {key:"2026-11-28",date:"11/28",label:"土",total:"8時間",tasks:[
+  ["14:00","15:30","数学2b"],["15:40","17:10","数学2b"],["17:20","19:20","公共"],
+  ["21:30","22:30","物理"],["22:40","23:40","世界史"],["23:50","24:50","保健"]]},
+ {key:"2026-11-29",date:"11/29",label:"日",total:"11.5時間",tasks:[
+  ["09:00","10:30","物理"],["10:40","12:10","物理"],["13:30","15:30","数学2a"],
+  ["15:40","16:40","数学B"],["16:50","17:50","化学"],["18:00","19:30","数学2b"],
+  ["21:30","22:00","数学2b"],["22:10","23:10","公共"],["23:20","24:20","公共"],["24:30","25:00","保健"]]},
+ {key:"2026-11-30",date:"11/30",label:"月",total:"6.5時間",tasks:[
+  ["14:00","15:00","公共","学校"],["15:00","16:00","数学2b","学校"],["18:00","19:00","数学2b"],
+  ["19:00","19:30","公共"],["21:30","22:00","公共"],["22:10","23:10","物理"],
+  ["23:20","24:20","英語宮田"],["24:30","25:00","保健"]]},
+ {key:"2026-12-01",date:"12/1",label:"火",total:"8時間",tasks:[
+  ["14:00","15:00","数学2a"],["15:10","16:10","数学2a"],["16:20","17:20","数学B"],
+  ["17:30","18:30","数学B"],["18:30","19:30","化学"],["21:30","22:30","保健"],
+  ["22:40","23:40","論理国語b"],["23:50","24:50","家庭"]]},
+ {key:"2026-12-02",date:"12/2",label:"水",total:"9時間",tasks:[
+  ["13:00","14:00","物理"],["14:00","15:00","物理"],["15:00","16:00","数学2a"],
+  ["16:00","17:00","数学2a"],["17:00","18:00","数学2a"],["18:00","19:00","家庭"],
+  ["21:30","22:30","家庭"],["22:40","23:40","化学"],["23:50","24:50","化学"]]},
+ {key:"2026-12-03",date:"12/3",label:"木",total:"8時間",tasks:[
+  ["14:00","15:00","数学B"],["15:10","16:10","化学"],["16:20","17:20","化学"],
+  ["17:30","18:30","世界史"],["18:30","19:30","世界史"],["21:30","22:30","英語川口"],
+  ["22:40","23:40","英語川口"],["23:50","24:50","英語川口"]]},
+ {key:"2026-12-04",date:"12/4",label:"金",total:"3時間",tasks:[
+  ["14:00","15:00","数学B"],["15:10","16:10","数学B"],["21:30","22:30","論理国語a"]]}
+];
+const storeKey="final-exam-study-checks-2026";
+let checks={};try{checks=JSON.parse(localStorage.getItem(storeKey)||"{}")}catch(e){checks={}}
+let active=0;
+const $=id=>document.getElementById(id);
+const toMinutes=t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
+const displayTime=t=>{let [h,m]=t.split(":").map(Number);if(h>=24)h-=24;return `${h}:${String(m).padStart(2,"0")}`};
+const taskKey=(d,i)=>`${d}-${i}`;
+function renderNav(){
+ $("dayNav").innerHTML="";
+ days.forEach((d,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-selected",String(i===active));b.innerHTML=`${d.date}<small>（${d.label}）</small>`;b.addEventListener("click",()=>{active=i;render();});$("dayNav").appendChild(b)});
+}
+function renderTimeline(){
+ const day=days[active], axis=$("timeAxis"), lane=$("dayLane");
+ $("dayTitle").textContent=`${day.date}（${day.label}）`;
+ $("dayTotal").textContent=`予定 ${day.total}`;
+ axis.innerHTML="";lane.innerHTML="";
+ for(let h=START_HOUR;h<=END_HOUR;h++){
+  const label=document.createElement("div");label.className="axis-label";
+  label.style.top=`${(h-START_HOUR)*PX_PER_HOUR}px`;
+  label.textContent=h===24?"0:00":`${h%24}:00`;axis.appendChild(label);
+ }
+ day.tasks.forEach((task,i)=>{
+  const start=toMinutes(task[0]),end=toMinutes(task[1]),top=(start-START_HOUR*60)/60*PX_PER_HOUR,height=(end-start)/60*PX_PER_HOUR;
+  const ev=document.createElement("div"),id=taskKey(active,i);
+  ev.className="event"+(checks[id]?" done":"")+(height<38?" short":"");
+  ev.style.top=`${top}px`;ev.style.height=`${height}px`;
+  const main=document.createElement("div");main.className="event-main";
+  const title=document.createElement("div");title.className="event-title";title.textContent=task[2];
+  const time=document.createElement("div");time.className="event-time";time.textContent=`${displayTime(task[0])}–${displayTime(task[1])}${task[3]?" · "+task[3]:""}`;
+  main.append(title,time);
+  const check=document.createElement("input");check.type="checkbox";check.checked=!!checks[id];check.setAttribute("aria-label",`${task[2]}を完了`);
+  check.addEventListener("change",()=>{checks[id]=check.checked;localStorage.setItem(storeKey,JSON.stringify(checks));renderProgress();ev.classList.toggle("done",check.checked)});
+  ev.append(main,check);lane.appendChild(ev);
+ });
+}
+function updateClock(){
+ const now=new Date();
+ $("liveClock").textContent=now.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+ $("liveDate").textContent=now.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"short"});
+ const old=$("nowLine");if(old)old.remove();
+ if(days[active].key===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`){
+  const mins=now.getHours()*60+now.getMinutes()+now.getSeconds()/60;
+  if(mins>=START_HOUR*60&&mins<=END_HOUR*60){
+   const line=document.createElement("div");line.id="nowLine";line.className="now-line";
+   line.style.top=`${(mins-START_HOUR*60)/60*PX_PER_HOUR}px`;
+   const label=document.createElement("span");label.className="now-label";label.textContent=now.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});line.appendChild(label);$("dayLane").appendChild(line);
+  }
+ }
+}
+function renderProgress(){
+ let done=0;
+ days.forEach((d,di)=>d.tasks.forEach((t,i)=>{if(checks[taskKey(di,i)])done+=(toMinutes(t[1])-toMinutes(t[0]))/60}));
+ $("doneHours").textContent=Number.isInteger(done)?done:done.toFixed(1);
+ const pct=Math.round(done/54*100);$("percent").textContent=`${pct}%`;$("progressFill").style.width=`${Math.min(pct,100)}%`;
+}
+function render(){renderNav();renderTimeline();renderProgress();updateClock();}
+$("reset").addEventListener("click",()=>{if(confirm("すべてのチェックをリセットしますか？")){checks={};localStorage.removeItem(storeKey);render()}});
+render();setInterval(updateClock,1000);
+</script>
+</body>
+</html>
